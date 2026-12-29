@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>大屏计时器</title>
+<meta name="claude:search" content="超大数字的计时器和倒计时页面。可以选择预设时长或自定义分钟和秒，开始、暂停、复位、全屏，时间到会响铃并变红。">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6fb;--fg:#0c2340;--line:#b9c6da;--go:#1463ff;--end:#d92d20;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#08182e;--fg:#f5f8ff;--line:#2c4466;--go:#3d82ff;--end:#ff5a4d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#08182e;--fg:#f5f8ff;--line:#2c4466;--go:#3d82ff;--end:#ff5a4d;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:"Barlow Condensed",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:12px;min-height:100%}
+#time{font-size:min(38vw,62vh);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#time.long{font-size:min(27vw,55vh)}
+.done #time{color:var(--end)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;font-size:22px}
+button,input{font:inherit;color:inherit;background:none;border:2px solid var(--line);border-radius:8px;padding:6px 18px}
+button{cursor:pointer}
+button[aria-pressed=true]{border-color:var(--fg)}
+#start{background:var(--go);border-color:var(--go);color:#fff;min-width:8em}
+input{width:4.5em;text-align:center;padding:6px}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="row"><button id="up">正计时</button><button id="down">倒计时</button></div>
+<div id="time" role="timer">05:00</div>
+<div class="row" id="set">
+<button data-m="1">1 分钟</button><button data-m="5">5 分钟</button><button data-m="10">10 分钟</button><button data-m="25">25 分钟</button>
+<label><input id="min" type="number" min="0" value="5"> 分</label>
+<label><input id="sec" type="number" min="0" max="59" value="0"> 秒</label>
+</div>
+<div class="row"><button id="start">开始</button><button id="reset">复位</button><button id="full">全屏</button></div>
+<script>
+const $=id=>document.getElementById(id);
+let countdown=true,total=300000,passed=0,since=null,done=false,ac;
+const elapsed=()=>passed+(since?Date.now()-since:0);
+function draw(){
+  let ms=countdown?Math.max(0,total-elapsed()):elapsed();
+  if(countdown&&since&&ms===0){passed=total;since=null;done=true;beep()}
+  const s=countdown?Math.ceil(ms/1000):Math.floor(ms/1000),p=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);
+  const text=(h?h+':':'')+p(Math.floor(s/60)%60)+':'+p(s%60);
+  $('time').textContent=text;$('time').classList.toggle('long',!!h);
+  document.body.classList.toggle('done',done);
+  $('start').textContent=since?'暂停':passed&&!done?'继续':'开始';
+  $('up').setAttribute('aria-pressed',!countdown);$('down').setAttribute('aria-pressed',countdown);
+  $('set').style.visibility=countdown?'visible':'hidden';
+  document.title=text+' 计时器';
+}
+function reset(){passed=0;since=null;done=false;draw()}
+function custom(){total=((+$('min').value||0)*60+(+$('sec').value||0))*1000;reset()}
+function toggle(){
+  try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+  if(since){passed=elapsed();since=null}
+  else{if(done)reset();if(countdown&&total<=0)return;since=Date.now()}
+  draw();
+}
+function beep(){
+  if(!ac)return;
+  for(let i=0;i<6;i++){const o=ac.createOscillator(),t=ac.currentTime+i*.4;o.frequency.value=880;o.connect(ac.destination);o.start(t);o.stop(t+.22)}
+}
+$('start').onclick=toggle;$('reset').onclick=reset;
+$('up').onclick=()=>{countdown=false;reset()};
+$('down').onclick=()=>{countdown=true;reset()};
+$('min').oninput=$('sec').oninput=custom;
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{$('min').value=b.dataset.m;$('sec').value=0;custom()});
+$('full').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})};
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
+  if(e.key==='r'||e.key==='R')reset();
+});
+setInterval(draw,100);draw();
+</script>
+</body>
+</html>
